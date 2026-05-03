@@ -1,0 +1,6 @@
+[submodule "Waffle_hw"]
+	path = Waffle_hw
+	url = https://github.com/Jankyneering/Waffle_hw
+[submodule "Waffle_sw"]
+	path = Waffle_sw
+	url = https://github.com/Jankyneering/Waffle_sw
