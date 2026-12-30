@@ -40,6 +40,11 @@ Inspect the revisions selected by the current umbrella checkout with:
 git submodule status
 ```
 
+The [software submodule workflow](.github/workflows/update-submodules.yml) runs
+daily and on demand. It opens a PR when `Waffle_sw` or `Waffle-WebUI` advances
+on `main`. Nested dependencies stay at their recorded pins, and `Waffle_hw` is
+unchanged. The workflow never pushes `main` or auto-merges.
+
 ## Quick starts
 
 - **Firmware:** follow the [Waffle_sw development guide](https://github.com/Jankyneering/Waffle_sw/blob/main/docs/development.md)
