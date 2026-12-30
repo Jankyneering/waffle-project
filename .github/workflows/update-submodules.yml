@@ -1,0 +1,75 @@
+name: Update software submodules
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: software-submodule-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          submodules: false
+
+      - name: Update software gitlinks
+        id: update
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init Waffle_sw Waffle-WebUI
+          for sm in Waffle_sw Waffle-WebUI; do
+            git -C "$sm" fetch origin main
+            git -C "$sm" checkout --detach origin/main
+            git -C "$sm" submodule update --init --recursive
+          done
+          git add -- Waffle_sw Waffle-WebUI
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Software submodules are already current."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git diff --cached --submodule=short -- Waffle_sw Waffle-WebUI
+
+      - name: Open automated PR
+        if: steps.update.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          existing=$(gh pr list --state open --limit 100 --json title --jq '[.[] | select(.title | startswith("Automated submodule update"))] | length')
+          if [ "$existing" -gt 0 ]; then
+            echo "An automated submodule update PR is already open."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="chore/software-submodules-$(date -u +%Y%m%d-%H%M%S)"
+          title="Automated submodule update $(date -u +%Y-%m-%d)"
+          git commit --no-gpg-sign -m "Update software submodule pins"
+          git push origin "HEAD:refs/heads/$branch"
+          sw_rev=$(git -C Waffle_sw rev-parse HEAD)
+          webui_rev=$(git -C Waffle-WebUI rev-parse HEAD)
+          body="Automated update of the software submodule pins.
+
+          - Waffle_sw: \`$sw_rev\`
+          - Waffle-WebUI: \`$webui_rev\`
+
+          Nested dependencies remain at the pins recorded by those component commits. Waffle_hw is unchanged.
+
+          Review component changes and CI before merging. This workflow does not push main or auto-merge."
+          gh pr create --base main --head "$branch" --title "$title" --body "$body"

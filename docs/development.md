@@ -27,14 +27,21 @@ git submodule update --init --recursive Waffle_sw Waffle-WebUI
 After you pull a new umbrella revision, run the same update command. This
 checks out the gitlinks recorded by that revision.
 
-To follow the remote default branches instead, use:
+To update only the software submodules to `main` while preserving recorded
+nested pins, use:
 
 ```bash
-git submodule update --remote --recursive
+git submodule update --init Waffle_sw Waffle-WebUI
+for sm in Waffle_sw Waffle-WebUI; do
+  git -C "$sm" fetch origin main
+  git -C "$sm" checkout --detach origin/main
+  git -C "$sm" submodule update --init --recursive
+done
 ```
 
-That command changes the checked-out submodule revisions. Review the resulting
-gitlink changes before you commit them.
+This changes the checked-out software revisions. It does not update `Waffle_hw`
+or move nested dependencies to their remote heads. Review the resulting gitlink
+changes before you commit them.
 
 ## Component quick starts
 
@@ -68,15 +75,18 @@ Run the umbrella documentation checks from the umbrella root:
 python3 -m unittest discover -s tests -v
 ```
 
-These checks use only the Python standard library. They validate local links,
-required guides, the hardware-scope exclusion, and the unchanged license block.
+These checks use the Python standard library. They validate local links,
+required guides, workflow safety, the hardware-scope exclusion, and the
+unchanged license block. Workflow shell-syntax checks also use Bash when it is
+available; the test is skipped otherwise.
 
 ## Branches and revisions
 
 `Waffle_sw` uses `main` for stable releases, `dev` for nightly integration, and
 feature branches for alpha builds. `Waffle-WebUI` uses `main` for Release HTML
-and `dev` for Nightly HTML. The repositories are independent. A change to one
-does not automatically change the other or the umbrella gitlinks.
+and `dev` for Nightly HTML. The repositories are independent. A component push
+does not immediately change the other component or the umbrella checkout. The
+scheduled workflow can open a gitlink-update PR.
 
 The umbrella records exact submodule commits. Inspect them with:
 
@@ -84,8 +94,24 @@ The umbrella records exact submodule commits. Inspect them with:
 git submodule status
 ```
 
-Review and commit gitlink updates deliberately. Do not assume that a recursive
+Review manual gitlink updates deliberately. Do not assume that a recursive
 pull updates submodules to their latest remote commits.
+
+## Automatic software submodule updates
+
+The [software submodule workflow](../.github/workflows/update-submodules.yml)
+updates only `Waffle_sw` and `Waffle-WebUI` to their `main` branches. Nested
+dependencies stay at the pins recorded by those component commits. `Waffle_hw`
+is not initialized or changed.
+
+When the gitlinks change and no automated update PR is open, the workflow
+commits a timestamped branch and opens a PR. It skips no-op runs and skips PR
+creation while an automated update PR is already open. It never pushes `main`
+or auto-merges. Review component changes and CI before merging.
+
+The schedule runs daily at 04:23 UTC. GitHub discovers scheduled workflows only
+on the default branch, so scheduled runs start after this workflow merges to
+`main`. You can also dispatch it manually from the Actions tab.
 
 ## UI documentation renders
 
@@ -102,4 +128,4 @@ images are host renders, not hardware photographs.
 Host tests do not replace firmware builds, container builds, browser tests,
 WebSerial tests, or pager-hardware tests. Windows instructions are labeled when
 repository automation does not verify them. `Waffle_hw` is not changed by this
-documentation update.
+update or by the software-submodule workflow.
