@@ -4,3 +4,6 @@
 [submodule "Waffle_sw"]
 	path = Waffle_sw
 	url = https://github.com/Jankyneering/Waffle_sw
+[submodule "Waffle-WebUI"]
+	path = Waffle-WebUI
+	url = https://github.com/Jankyneering/Waffle-WebUI.git
